@@ -6,7 +6,7 @@ const clock = seconds => seconds == null ? '—' : Math.floor(seconds/60) + ':' 
 const dates = new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Berlin',dateStyle:'medium',timeStyle:'short'});
 
 function show(report) {
-  statusLine.textContent = report.checkedAt ? 'Last successful check · ' + dates.format(new Date(report.checkedAt)) + ' Berlin' : 'Waiting for the first successful history check.';
+  statusLine.textContent = report.checkedAt ? 'Last successful check · ' + dates.format(new Date(report.checkedAt)) + ' Berlin' : 'Showing recovered match history. Waiting for the first live API check.';
   const summary = [['Recorded games',report.total],['Wins',report.wins],['Losses',report.losses],['Win rate',report.winRate == null ? '—' : report.winRate+'%']];
   document.querySelector('#stats').innerHTML = summary.map(([label,value]) => '<div class="stat"><div class="stat-label">'+label+'</div><div class="number">'+value+'</div></div>').join('');
   const games = document.querySelector('#games');
@@ -44,7 +44,7 @@ async function refresh() {
     if (!receipt.ok) throw Error();
     await load();
   } catch {
-    statusLine.textContent = 'The history check failed. Saved games remain available. Try again later.';
+    statusLine.textContent = 'Live history check failed. Showing the saved games below.';
   } finally {syncButton.disabled = false;}
 }
 syncButton.addEventListener('click',refresh);

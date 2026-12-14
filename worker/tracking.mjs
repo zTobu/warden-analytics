@@ -47,9 +47,9 @@ export function analyse(row, previous) {
     economyDifference: baseline !== null && soulsPerMinute !== null ? Math.round(10 * (soulsPerMinute - baseline)) / 10 : null};
 }
 
-export async function readArchive(bucket) {
+export async function readArchive(bucket, recovered = []) {
   const object = await bucket.get(key);
-  const state = object ? await object.json() : {matches: [], checkedAt: null};
+  const state = object ? await object.json() : {matches: recovered.map(record).filter(Boolean), checkedAt: null};
   return {state, etag: object?.etag};
 }
 
@@ -67,16 +67,26 @@ export function report(state) {
     winRate: wins+losses ? Math.round(1000*wins/(wins+losses))/10 : null, matches};
 }
 
-export async function sync(bucket, getHistory=fetch) {
-  const response = await getHistory(historyURL, {headers:{Accept:'application/json'}, signal:AbortSignal.timeout(25000)});
-  if (!response.ok) throw Error('Deadlock API returned HTTP '+response.status);
+export async function sync(bucket, getHistory=fetch, recovered=[], apiKey) {
+  const headers = {Accept:"application/json", "User-Agent":"WardenAnalytics/1.0 (personal match tracker)"};
+  if (apiKey) headers["X-API-Key"] = apiKey;
+  const response = await getHistory(historyURL, {headers, signal:AbortSignal.timeout(25000)});
+  if (!response.ok) {
+    const body = (await response.text()).slice(0,12000);
+    const code = body.match(/(?:error code|error)[ :]+(10[0-9]{2})/i)?.[1];
+    const reason = /protected account|protected user/i.test(body) ? 'protected account' :
+      /forbidden.*domain|domain forbidden|not allowed.*host/i.test(body) ? 'domain restriction' :
+      /just a moment|cf-chl|challenge-platform/i.test(body) ? 'browser challenge' :
+      code ? 'provider error '+code : (body.length < 240 ? body.replace(/<[^>]+>/g,' ').slice(0,160) : 'provider denied request');
+    throw Error('Deadlock API returned HTTP '+response.status+' ('+reason+')');
+  }
   const history = await response.json();
   if (!Array.isArray(history) || history.some(row => !Number.isInteger(row?.hero_id) || row.account_id !== account)) {
     throw Error('Unexpected player history response');
   }
   const incoming = history.map(record).filter(Boolean);
   for (let attempt=0; attempt<4; attempt++) {
-    const {state, etag} = await readArchive(bucket);
+    const {state, etag} = await readArchive(bucket,recovered);
     const matches = new Map(state.matches.map(row => [row.id, row]));
     for (const row of incoming) {
       const previous = matches.get(row.id);
@@ -88,7 +98,7 @@ export async function sync(bucket, getHistory=fetch) {
     const next = {checkedAt:new Date().toISOString(), matches:[...matches.values()]};
     const saved = await bucket.put(key, JSON.stringify(next), {onlyIf: etag ? {etagMatches:etag} : {etagDoesNotMatch:'*'}});
     if (saved) {
-      const stored = await readArchive(bucket);
+      const stored = await readArchive(bucket,recovered);
       const ids = new Set(stored.state.matches.map(row => row.id));
       if (incoming.some(row => !ids.has(row.id))) throw Error('Readback incomplete');
       return {checkedAt:stored.state.checkedAt, imported:incoming.length, recorded:ids.size};

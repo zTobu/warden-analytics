@@ -5,12 +5,12 @@ export default {
       if (path === '/api/matches/sync' && request.method === 'POST') {
         const origin = request.headers.get('Origin');
         if (origin && new URL(origin).origin !== new URL(request.url).origin) return new Response('Forbidden',{status:403});
-        const receipt = await sync(env.BUCKET);
+        const receipt = await sync(env.BUCKET,fetch,recovered,env.DEADLOCK_API_KEY);
         console.log('Warden history verified', JSON.stringify(receipt));
         return Response.json(receipt);
       }
       if (path === '/api/matches' && request.method === 'GET') {
-        const {state} = await readArchive(env.BUCKET);
+        const {state} = await readArchive(env.BUCKET,recovered);
         return Response.json(report(state), {headers:{'Cache-Control':'no-store'}});
       }
       if (!['GET','HEAD'].includes(request.method)) return new Response('Method not allowed',{status:405});

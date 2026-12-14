@@ -13,4 +13,5 @@ for path in sorted(dist.rglob('*')):
 worker = dist / 'server' / 'index.js'
 worker.parent.mkdir(exist_ok=True)
 worker.write_text('const assets = ' + json.dumps(assets) + ';\n' +
+    'const recovered = ' + (root/'worker/recovered.json').read_text() + ';\n' +
     (root/'worker/tracking.mjs').read_text() + '\n' + (root/'worker/handler.mjs').read_text())
