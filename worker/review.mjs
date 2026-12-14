@@ -171,11 +171,15 @@ export async function getReview(bucket, id, apiKey, references) {
 
 export async function enrichHistory(bucket, apiKey, recovered) {
   const {state} = await readArchive(bucket,recovered);
-  const missing = [];
-  for (const row of [...state.matches].sort((a,b)=>b.start-a.start)) {
-    if (!await bucket.head('warden/reviews-v2/'+row.id+'.json')) missing.push(row.id);
-    if (missing.length===12) break;
-  }
+  const cachedKeys = new Set();
+  let cursor;
+  do {
+    const page = await bucket.list({prefix:'warden/reviews-v2/',limit:1000,cursor});
+    page.objects.forEach(object=>cachedKeys.add(object.key));
+    cursor = page.truncated ? page.cursor : undefined;
+  } while (cursor);
+  const missing = [...state.matches].sort((a,b)=>b.start-a.start)
+    .filter(row=>!cachedKeys.has('warden/reviews-v2/'+row.id+'.json')).slice(0,12).map(row=>row.id);
   if (!missing.length) return;
   const references = await itemReferences(bucket,apiKey);
   for (let offset=0;offset<missing.length;offset+=3) {

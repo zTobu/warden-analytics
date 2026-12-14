@@ -126,7 +126,7 @@ async function loadDetails(id,host,button) {
   button.disabled=true;
   host.textContent='Loading match metadata and counterbuy review…';
   try {
-    const response=await fetch('/api/matches/'+id+'/review');
+    const response=await fetch('/api/matches/'+id+'/review?version=2');
     if (!response.ok) throw Error();
     renderReview(await response.json(),host);
     button.textContent='Refresh detailed review';
@@ -138,7 +138,7 @@ async function loadDetails(id,host,button) {
 async function showGuide() {
   const host=document.querySelector('#counter-guide');
   try {
-    const response=await fetch('/api/counter-guide');
+    const response=await fetch('/api/counter-guide?review=2');
     if (!response.ok) throw Error();
     const threats=await response.json();
     host.replaceChildren();
