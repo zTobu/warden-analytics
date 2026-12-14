@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101513">
+  <meta name="description" content="Scrims161's personal repository of Warden match reviews, item research, and build notes for Deadlock.">
+  <title>Warden Analytics · Scrims161</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <aside class="sidebar" aria-label="Repository navigation">
+    <a class="brand" href="#overview" aria-label="Warden Analytics home"><span class="brand-mark">W<span>·</span></span><span>WARDEN<span class="brand-sub">ANALYTICS ARCHIVE</span></span></a>
+    <div class="workspace-label">PERSONAL REPOSITORY</div>
+    <nav id="navigation">
+      <a href="#overview" data-view="overview" class="nav-link active"><span class="nav-icon" data-icon="grid"></span>Overview</a>
+      <a href="#matches" data-view="matches" class="nav-link"><span class="nav-icon" data-icon="crosshair"></span>Match reviews<span class="nav-count">1</span></a>
+      <a href="#items" data-view="items" class="nav-link"><span class="nav-icon" data-icon="chart"></span>Item research<span class="nav-count">2</span></a>
+      <a href="#builds" data-view="builds" class="nav-link"><span class="nav-icon" data-icon="layers"></span>Build notes<span class="nav-count">1</span></a>
+      <a href="#sources" data-view="sources" class="nav-link"><span class="nav-icon" data-icon="folder"></span>Data & sources</a>
+    </nav>
+    <div class="sidebar-note"><span class="small-icon" data-icon="bookmark"></span><p>A place to keep the findings.<br>A reference for the next game.</p></div>
+    <a class="profile" href="https://steamcommunity.com/id/Scrims161/" target="_blank" rel="noreferrer"><span class="avatar">S</span><span>Scrims161<small>Warden · Hero 25</small></span><span class="external-icon" data-icon="external"></span></a>
+  </aside>
+  <div class="app-shell">
+    <header class="topbar"><div class="breadcrumbs">Deadlock <span>/</span> <strong>Warden analytics</strong></div><div class="topbar-right"><span class="snapshot-label"><span data-icon="archive"></span>Saved repository</span><a class="source-chat" href="https://chatgpt.com/s/cx_6b200109b87881919642746791048e83" target="_blank" rel="noreferrer">Source conversation<span data-icon="external"></span></a></div></header>
+    <main id="main" tabindex="-1">
+      <div class="page-heading"><div><div class="eyebrow" id="page-eyebrow">THE WARDEN FILES</div><h1 id="page-title">Warden analytics<span class="title-dot">.</span></h1><p id="page-description">Your match reviews, item research, and lessons worth keeping.</p></div><button class="button secondary" id="export-button"><span data-icon="download"></span>Export archive</button></div>
+      <div id="view-content"></div>
+      <footer><span>WARDEN ANALYTICS <span class="footer-divider">/</span> SCRIMS161</span><span>Saved 14 Dec 2026 · Statistics reflect the available API history.</span></footer>
+    </main>
+  </div>
+  <dialog id="analysis-dialog" aria-labelledby="dialog-title"><div class="dialog-header"><span class="eyebrow" id="dialog-type"></span><button class="icon-button" id="close-dialog" aria-label="Close analysis"><span data-icon="close"></span></button></div><div id="dialog-body"></div></dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
