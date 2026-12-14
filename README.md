@@ -1,16 +1,13 @@
 # Warden Analytics
 
-A private, static repository of Scrims161's saved Warden match reviews and item research. The records are snapshots from the connected analytics conversation, saved on December 14, 2026. They are not a live API feed.
+The private site keeps Scrims161’s Warden match log and the original December 2026 research archive. Open /matches.html to browse per-game statistics or download all recorded games.
 
-## Files
+## Updating the match log
 
-- `dist/index.html`, `dist/styles.css`, `dist/app.js`: responsive, buildless site
-- `dist/data/analytics.json`: structured saved records and provenance
-- `dist/data/warden-laning-items.csv`: the nine item/timing findings reported in the conversation
-- `dist/data/match-154230711-checkpoints.csv`: reported purchase checkpoints, not the complete match timeline
-- `dist/data/*.md`: saved analysis transcripts
-- `.openai/hosting.json`: existing Sites identity and static output
+POST /api/matches/sync to import the full available Deadlock API match history for account 111324945, hero 25. The server merges by match ID in R2, retains previously seen matches, checks for concurrent writes, and reads back the result. GET /api/matches returns the statistics and the last successful check. If the source is unavailable, the next successful check catches up. The site owner can also request a refresh in the match log.
 
-The available-history totals and item effects are dated snapshots. Item lift is observational, in percentage points, with the original uncertainty intervals. It is not a causal ranking or a current-patch guarantee. The source conversation's complete raw CSV files were stored on another computer and are not represented as available here.
+An unattended task can retrieve the current site URL and private service-access credential with Sites get_site. Send the credential only to that site's origin as OAI-Sites-Authorization: Bearer followed by the token. Never print or store it. Call the sync endpoint, then read the match log and verify checkedAt and recorded count. Report source or access errors without advancing the checkpoint. The Worker fetches the source itself. Updates require no deployment.
 
-No dependency installation or build is required. Serve `dist/` with any static server for local development. Use the Sites workflow to publish this project without changing its audience.
+## Build
+
+Edit the archive HTML, JS, and data in dist/ and the backend in worker/. Run python scripts/build.py to regenerate dist/server/index.js. Package that Worker and .openai/hosting.json for Sites. The archival downloads contain the original research snapshot. /api/matches exports the current match log.
