@@ -25,8 +25,22 @@ function show(report) {
     comparison.textContent = match.economyDifference == null ? 'An economy comparison requires timed games with net worth recorded.' :
       'Economy was '+format(Math.abs(match.economyDifference))+' souls/min '+(match.economyDifference < 0 ? 'below' : 'above or level with')+
       ' the '+format(match.priorSoulsPerMinute)+' souls/min from '+match.previousGames+' preceding Warden game'+(match.previousGames===1?'':'s')+'.';
-    details.append(title, metrics, comparison);
+    const reviewHost = document.createElement('div');
+    const reviewButton = document.createElement('button');
+    reviewButton.className = 'button secondary detail-load';
+    reviewButton.textContent = 'Load detailed counterbuy review';
+    reviewButton.addEventListener('click',()=>loadDetails(match.id,reviewHost,reviewButton));
+    let requested = false;
+    details.addEventListener('toggle',()=>{
+      if (details.open && !requested) {
+        requested = true;
+        loadDetails(match.id,reviewHost,reviewButton);
+      }
+    });
+    details.dataset.matchId=String(match.id);
+    details.append(title, metrics, comparison,reviewButton,reviewHost);
     games.append(details);
+    if (games.children.length===1) details.open=true;
   }
 }
 async function load() {
@@ -51,3 +65,8 @@ syncButton.addEventListener('click',refresh);
 load().then(report => {
   if (!report.checkedAt || Date.now()-Date.parse(report.checkedAt)>3600000) refresh();
 }).catch(() => {statusLine.textContent = 'Could not load the match log. Use Check for matches to retry.';});
+
+document.querySelector('#match-search').addEventListener('input',event=>{
+  const value=event.target.value.trim();
+  document.querySelectorAll('#games>details').forEach(game=>{game.hidden=!game.dataset.matchId.includes(value);});
+});
