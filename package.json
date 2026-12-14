@@ -1,0 +1,9 @@
+{
+  "name": "warden-analytics",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "python scripts/build.py"
+  }
+}

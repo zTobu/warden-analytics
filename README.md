@@ -1,6 +1,6 @@
 # Warden Analytics
 
-The private site keeps Scrims161’s Warden match log and the original December 2026 research archive. Open /matches.html to browse per-game statistics or download all recorded games.
+The private site keeps Scrims161’s Warden match log and the original December 2026 research archive. The home page shows performance statistics, recent form, an economy trend, and a searchable match table. Open /matches.html for the full-width match history or /research.html for the preserved research archive.
 
 ## Updating the match log
 
@@ -11,3 +11,7 @@ An unattended task can retrieve the current site URL and private service-access 
 ## Build
 
 Edit the archive HTML, JS, and data in dist/ and the backend in worker/. Run python scripts/build.py to regenerate dist/server/index.js. Package that Worker and .openai/hosting.json for Sites. The archival downloads contain the original research snapshot. /api/matches exports the current match log.
+
+## Dashboard development
+
+Run `python scripts/build.py`, then `npm run dev`. The development adapter executes the built Worker Fetch handler using the recovered history and an in-memory R2 adapter; it never writes production storage. The dashboard reads /api/matches, uses Berlin time, and computes metrics for the selected period. Result/search filters narrow the match table; period selection scopes both performance and match history. Detailed reviews use the existing per-match review endpoint.

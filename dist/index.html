@@ -1,40 +1,36 @@
 <!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101513">
-  <meta name="description" content="Scrims161's personal repository of Warden match reviews, item research, and build notes for Deadlock.">
-  <title>Warden Analytics · Scrims161</title>
-  <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css">
-  <script src="app.js" defer></script>
-</head>
-<body>
-  <a class="skip-link" href="#main">Skip to content</a>
-  <aside class="sidebar" aria-label="Repository navigation">
-    <a class="brand" href="#overview" aria-label="Warden Analytics home"><span class="brand-mark">W<span>·</span></span><span>WARDEN<span class="brand-sub">ANALYTICS ARCHIVE</span></span></a>
-    <div class="workspace-label">PERSONAL REPOSITORY</div>
-    <nav id="navigation">
-      <a href="matches.html" class="nav-link"><span class="nav-icon" data-icon="chart"></span>Match log</a>
-      <a href="#overview" data-view="overview" class="nav-link active"><span class="nav-icon" data-icon="grid"></span>Overview</a>
-      <a href="#matches" data-view="matches" class="nav-link"><span class="nav-icon" data-icon="crosshair"></span>Match reviews<span class="nav-count">1</span></a>
-      <a href="#items" data-view="items" class="nav-link"><span class="nav-icon" data-icon="chart"></span>Item research<span class="nav-count">2</span></a>
-      <a href="#builds" data-view="builds" class="nav-link"><span class="nav-icon" data-icon="layers"></span>Build notes<span class="nav-count">1</span></a>
-      <a href="#sources" data-view="sources" class="nav-link"><span class="nav-icon" data-icon="folder"></span>Data & sources</a>
-    </nav>
-    <div class="sidebar-note"><span class="small-icon" data-icon="bookmark"></span><p>A place to keep the findings.<br>A reference for the next game.</p></div>
-    <a class="profile" href="https://steamcommunity.com/id/Scrims161/" target="_blank" rel="noreferrer"><span class="avatar">S</span><span>Scrims161<small>Warden · Hero 25</small></span><span class="external-icon" data-icon="external"></span></a>
-  </aside>
-  <div class="app-shell">
-    <header class="topbar"><div class="breadcrumbs">Deadlock <span>/</span> <strong>Warden analytics</strong></div><div class="topbar-right"><span class="snapshot-label"><span data-icon="archive"></span>Saved repository</span><a class="source-chat" href="https://chatgpt.com/s/cx_6b200109b87881919642746791048e83" target="_blank" rel="noreferrer">Source conversation<span data-icon="external"></span></a></div></header>
-    <main id="main" tabindex="-1">
-      <div class="page-heading"><div><div class="eyebrow" id="page-eyebrow">THE WARDEN FILES</div><h1 id="page-title">Warden analytics<span class="title-dot">.</span></h1><p id="page-description">Your match reviews, item research, and lessons worth keeping.</p></div><button class="button secondary" id="export-button"><span data-icon="download"></span>Export archive</button></div>
-      <div id="view-content"></div>
-      <footer><span>WARDEN ANALYTICS <span class="footer-divider">/</span> SCRIMS161</span><span>Saved 14 Dec 2026 · Statistics reflect the available API history.</span></footer>
-    </main>
-  </div>
-  <dialog id="analysis-dialog" aria-labelledby="dialog-title"><div class="dialog-header"><span class="eyebrow" id="dialog-type"></span><button class="icon-button" id="close-dialog" aria-label="Close analysis"><span data-icon="close"></span></button></div><div id="dialog-body"></div></dialog>
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
-</body>
-</html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#0b0d0f">
+<meta name="description" content="Scrims161’s Deadlock performance dashboard. Explore Warden match history, win rates, economy trends, detailed counterbuy reviews, and saved build research.">
+<meta property="og:title" content="Warden Analytics · Scrims161’s Deadlock stats"><meta property="og:description" content="Every Warden game. A clearer picture. Match history, performance trends, and evidence behind your next build."><meta property="og:type" content="website">
+<title>Warden Analytics · Deadlock stats & match history</title><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/dashboard.css"><script defer src="/dashboard.js"></script><script defer src="/review-ui.js"></script>
+</head><body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header">
+<a class="brand" href="/" aria-label="Warden Analytics home"><svg viewBox="0 0 42 48" aria-hidden="true"><path d="M5 6 21 2l16 4v21c0 11-16 19-16 19S5 38 5 27Z"/><path d="m11 15 5 15 5-11 5 11 5-15"/></svg><span>WARDEN<small>ANALYTICS</small></span></a>
+<nav class="desktop-nav" aria-label="Main navigation"><a href="/" class="active" data-tab="overview">Player overview</a><a href="/matches.html" data-tab="matches">Matches</a><a href="/research.html#items">Item research</a><a href="/research.html#builds">Build notes</a><a href="/research.html#sources">Data & sources</a></nav>
+<label class="header-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg><input type="search" id="match-search" placeholder="Search match ID…" aria-label="Search match IDs"></label><a href="https://steamcommunity.com/id/Scrims161/" target="_blank" rel="noreferrer" class="account" aria-label="Scrims161 Steam profile">S</a>
+</header>
+<div class="subbar"><span>DEADLOCK <span>/</span> PLAYERS <span>/</span> <strong>Scrims161</strong></span><span class="tag">PERSONAL WARDEN TRACKER</span></div>
+<main class="container" id="main">
+<section class="profile-hero" aria-label="Scrims161 player profile">
+<svg class="hero-watermark" viewBox="0 0 180 220" aria-hidden="true"><path d="M25 25 90 8l65 17v102c0 43-65 76-65 76s-65-33-65-76Z"/><path d="m38 36 52-14 52 14v88c0 30-52 62-52 62s-52-32-52-62Z"/><path d="m49 72 17 66h13l11-35 11 35h13l17-66h-16l-10 42-11-42h-9l-13 42-10-42H49Zm21 83h40M90 37v20m-10-10h20"/></svg>
+<div class="profile-top"><div class="hero-avatar" aria-label="Warden emblem"><svg viewBox="0 0 80 96" aria-hidden="true"><path d="m10 14 30-9 30 9v43c0 17-30 32-30 32S10 74 10 57Z"/><path d="m20 33 10 29 10-20 10 20 10-29M40 17v10m-5-5h10M30 74h20"/></svg></div><div><div class="eyebrow">PLAYER PROFILE</div><div class="profile-name"><h1>Scrims161</h1><span class="tag">WARDEN MAIN</span></div><div class="profile-meta"><span>Warden · Hero 25</span><span>Steam ID 111324945</span><a href="https://steamcommunity.com/id/Scrims161/" target="_blank" rel="noreferrer">Steam profile</a></div></div>
+<div class="profile-actions"><a class="button" href="/api/matches" download="warden-match-statistics.json"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/></svg>Export stats</a><button class="button primary" id="sync"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7a9 9 0 1 0 1 8M20 3v5h-5"/></svg>Refresh matches</button></div></div>
+<nav class="tabs" aria-label="Player sections"><a href="/" class="active" data-tab="overview">Overview</a><a href="/matches.html" data-tab="matches">Match history<span class="tab-count" id="match-count">—</span></a><a href="/research.html#matches">Saved reviews</a><a href="/research.html#items">Items & builds</a></nav>
+</section>
+<div class="status-row"><h2 id="section-title">PERFORMANCE OVERVIEW</h2><label class="select-wrap"><select id="period" aria-label="Performance period"><option value="all">All recorded games</option><option value="20">Last 20 games</option><option value="7d">Last 7 days</option><option value="30d">Last 30 days</option></select></label></div>
+<div id="status" class="live-status" role="status" aria-live="polite">Loading recorded Warden matches…</div>
+<section class="summary-grid" id="stats" aria-label="Player performance statistics"><div class="stat"><div class="stat-label">Recorded matches</div><div class="number">—</div></div><div class="stat"><div class="stat-label">Win rate</div><div class="number">—</div></div><div class="stat"><div class="stat-label">KDA ratio</div><div class="number">—</div></div><div class="stat"><div class="stat-label">Souls / min</div><div class="number">—</div></div><div class="stat"><div class="stat-label">Last hits / min</div><div class="number">—</div></div><div class="stat"><div class="stat-label">Avg. duration</div><div class="number">—</div></div></section>
+<div class="dashboard-grid"><div>
+<section class="panel chart-panel overview-only" aria-labelledby="trend-title"><div class="panel-heading"><h2 id="trend-title">ECONOMY TREND</h2><small>Souls per minute · recent 20</small></div><div class="chart-body"><div class="chart-legend"><span>Win</span><span>Loss</span></div><div id="economy-chart"></div></div></section>
+<section class="panel" id="match-history" aria-labelledby="history-title"><div class="panel-heading"><h2 id="history-title">MATCH HISTORY</h2><small id="history-caption">Warden games</small></div><div class="match-tools"><div class="filters" aria-label="Filter by match result"><button class="filter active" data-result="all" aria-pressed="true">All games</button><button class="filter" data-result="Win" aria-pressed="false">Wins</button><button class="filter" data-result="Loss" aria-pressed="false">Losses</button></div><label class="select-wrap"><select id="match-sort" aria-label="Sort matches"><option value="recent">Most recent</option><option value="oldest">Oldest first</option><option value="kda">Highest KDA</option><option value="souls">Highest souls / min</option></select></label></div><div id="games" class="table-scroll"><div class="empty-state">Loading match history…</div></div><div class="list-foot"><span id="result-count" aria-live="polite"></span><button id="load-more" hidden>Load more matches</button></div></section>
+</div><aside class="dashboard-side" aria-label="Performance insights">
+<section class="panel"><div class="panel-heading"><h2>RECENT FORM</h2><small>Last 10</small></div><div class="side-body" id="recent-form"><p class="side-caption">Loading recent results…</p></div></section>
+<section class="panel"><div class="panel-heading"><h2>THE NUMBERS</h2><small>Per game</small></div><div class="side-body" id="averages"><p class="side-caption">Loading averages…</p></div></section>
+<article class="research-card"><div class="eyebrow">FROM YOUR RESEARCH</div><h3>Extra Health, early.</h3><p>The strongest adjusted lift in your saved early-lane study.</p><div class="research-lift">+2.78 pp</div><small>55,137 purchases · 0–5 min</small><a href="/research.html#items">Explore item research</a><small style="margin-top:16px">7–13 Dec 2026 · Observational study</small></article>
+<article class="research-card"><div class="eyebrow">LATEST SAVED REVIEW</div><h3>Protection first.<br>Damage second.</h3><p>Match 154230711. Revisit early deaths, counterbuys, and the upgrade worth delaying.</p><a href="/research.html#matches">Read the match review</a></article>
+</aside></div>
+<details class="panel counter-section"><summary class="panel-heading"><h2>WARDEN COUNTERBUY REFERENCE</h2><span class="side-caption">Matchup notes</span></summary><p class="side-caption" style="padding:16px 20px 0">Use actual enemy damage, item timing, and your team’s needs to prioritize a purchase. Open a match for the detailed review.</p><div id="counter-guide">Loading counterbuy reference…</div></details>
+</main><footer><strong>WARDEN ANALYTICS</strong><span>Personal tracker · Available API history · Times in Berlin</span><span><a href="/research.html#sources">Sources & archive</a> · Independent of Valve</span></footer>
+</body></html>
