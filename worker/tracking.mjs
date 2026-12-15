@@ -2,7 +2,7 @@ import {accountId, heroId, syncCooldownWithKeyMs, syncCooldownWithoutKeyMs, maxB
 
 const historyURL = 'https://api.deadlock-api.com/v1/players/' + accountId + '/match-history';
 const key = 'warden/' + accountId + '/history-v1.json';
-// When the API last asked us to wait (Retry-After), so later syncs do not keep calling it meanwhile.
+// Shared by manual and scheduled syncs, including requests running on different Workers.
 const backoffKey = 'warden/' + accountId + '/sync-backoff-v1.json';
 
 // An upstream failure whose message is safe and useful to show to the site owner.
@@ -147,34 +147,48 @@ export async function fetchSource(url, getter, apiKey, timeout) {
   catch { throw new SourceError('Deadlock API returned invalid JSON'); }
 }
 
+export function writeCondition(object) {
+  return {onlyIf: object ? {etagMatches: object.etag} : {etagDoesNotMatch: '*'}};
+}
+
+function skippedSync(state, skipped, nextSyncAt) {
+  return {checkedAt: state.checkedAt, imported: 0, recorded: state.matches.length,
+    mainHeroGames: state.matches.filter(isMainHero).length, skipped, nextSyncAt};
+}
+
 export async function sync(bucket, getHistory = fetch, recovered = [], apiKey,
   {now = Date.now, cooldownMs = apiKey ? syncCooldownWithKeyMs : syncCooldownWithoutKeyMs} = {}) {
+  // Read the reservation first so a competing sync cannot finish between the
+  // history read and an unconditional claim. A crashed Worker expires naturally.
+  const gate = await bucket.get(backoffKey);
+  const backoff = gate ? await gate.json() : null;
   const current = await readArchive(bucket, recovered);
-  const last = Date.parse(current.state.checkedAt);
-  if (Number.isFinite(last) && now() - last < cooldownMs) {
-    return {checkedAt: current.state.checkedAt, imported: 0, recorded: current.state.matches.length,
-      mainHeroGames: current.state.matches.filter(isMainHero).length, skipped: 'checked recently',
-      nextSyncAt: new Date(last + cooldownMs).toISOString()};
-  }
-  const backoff = await bucket.get(backoffKey);
-  const until = backoff ? Date.parse((await backoff.json()).until) : NaN;
-  if (until > now()) {
-    const seconds = Math.ceil((until - now()) / 1000);
+  const next = Date.parse(current.state.checkedAt) + cooldownMs;
+  if (next > now()) return skippedSync(current.state, 'checked recently', new Date(next).toISOString());
+  const remaining = Date.parse(backoff?.until) - now();
+  if (remaining > 0) {
+    if (backoff.pending) return skippedSync(current.state, 'sync in progress', backoff.until);
+    const seconds = Math.ceil(remaining / 1000);
     throw new SourceError('Deadlock API asked us to wait; next live check in ' + waitText(seconds), {status: 429, retryAfter: seconds});
   }
-  let history;
+  const until = new Date(now() + cooldownMs).toISOString();
+  const claim = await bucket.put(backoffKey, JSON.stringify({until, pending: true}), writeCondition(gate));
+  if (!claim) {
+    const latest = await bucket.get(backoffKey);
+    return skippedSync(current.state, 'sync in progress', (await latest.json()).until);
+  }
+  let incoming;
   try {
-    history = await fetchSource(historyURL, getHistory, apiKey, 25000);
-  } catch (error) {
-    if (error instanceof SourceError && error.retryAfter) {
-      await bucket.put(backoffKey, JSON.stringify({until: new Date(now() + error.retryAfter * 1000).toISOString(), status: error.status}));
+    const history = await fetchSource(historyURL, getHistory, apiKey, 25000);
+    if (!Array.isArray(history) || history.some(row => !Number.isInteger(row?.hero_id) || row.account_id !== accountId)) {
+      throw new SourceError('Deadlock API returned an unexpected player history');
     }
+    incoming = history.map(record).filter(Boolean);
+  } catch (error) {
+    const delay = error.retryAfter ? error.retryAfter * 1000 : error.status === 429 ? cooldownMs : 0;
+    await bucket.put(backoffKey, JSON.stringify({until: new Date(now() + delay).toISOString(), status: error.status}), writeCondition(claim));
     throw error;
   }
-  if (!Array.isArray(history) || history.some(row => !Number.isInteger(row?.hero_id) || row.account_id !== accountId)) {
-    throw new SourceError('Deadlock API returned an unexpected player history');
-  }
-  const incoming = history.map(record).filter(Boolean);
   for (let attempt = 0; attempt < 4; attempt++) {
     const {state, etag} = attempt ? await readArchive(bucket, recovered) : current;
     const matches = new Map(state.matches.map(row => [row.id, row]));

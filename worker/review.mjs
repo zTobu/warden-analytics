@@ -1,4 +1,4 @@
-import {SourceError, fetchSource, readArchive, isMainHero} from './tracking.mjs';
+import {SourceError, fetchSource, readArchive, isMainHero, waitText, writeCondition} from './tracking.mjs';
 import {normalizeCatalog, createReviewDetails} from './review-details.mjs';
 import {aggregate, summarizeReview} from './aggregate.mjs';
 
@@ -7,6 +7,7 @@ const referencesKey = 'warden/item-references-v3.json';
 const reviewPrefix = 'warden/reviews-v3/';
 const summaryPrefix = 'warden/summaries-v1/';
 const insightsKey = 'warden/insights-v1.json';
+const reviewBackoffKey = 'warden/review-backoff-v1.json';
 // A review built before the match's damage matrix was published is rebuilt after this long.
 const incompleteRetryMs = 6 * 3600000;
 const reviewVersion = 3;
@@ -53,8 +54,39 @@ export const threatGuide = [
     tradeoff:'A timing or target adjustment may solve this without a purchase. Buy utility only when it also serves your build.'}
 ];
 
-function apiJSON(path, apiKey, request = fetch) {
-  return fetchSource(apiRoot+path, request, apiKey, 20000);
+async function reviewWait(bucket) {
+  const stored = await bucket.get(reviewBackoffKey);
+  if (!stored) return 0;
+  return Math.max(0, Math.ceil((Date.parse((await stored.json()).until) - Date.now()) / 1000));
+}
+
+async function deferReviews(bucket, seconds) {
+  // Parallel requests can receive different deadlines. Keep the longest one.
+  const until = Date.now() + seconds * 1000;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const stored = await bucket.get(reviewBackoffKey);
+    if (stored && Date.parse((await stored.json()).until) >= until) return;
+    const value = JSON.stringify({until: new Date(until).toISOString()});
+    if (await bucket.put(reviewBackoffKey, value, writeCondition(stored))) return;
+  }
+  throw Error('Could not save the review retry deadline');
+}
+
+async function apiJSON(bucket, path, apiKey, request) {
+  const seconds = await reviewWait(bucket);
+  if (seconds) {
+    throw new SourceError('Deadlock API asked us to wait; next review in ' + waitText(seconds),
+      {status: 429, retryAfter: seconds});
+  }
+  try {
+    return await fetchSource(apiRoot+path, request, apiKey, 20000);
+  } catch (error) {
+    if (error instanceof SourceError && (error.status === 429 || error.retryAfter)) {
+      // Some rate-limit responses omit Retry-After. Pause for a minute in that case.
+      await deferReviews(bucket, error.retryAfter || 60);
+    }
+    throw error;
+  }
 }
 
 export async function itemReferences(bucket, apiKey, request = fetch) {
@@ -63,7 +95,7 @@ export async function itemReferences(bucket, apiKey, request = fetch) {
   if (cached && Date.now()-Date.parse(cached.fetchedAt)<86400000) return cached;
   try {
     const [items, heroes] = await Promise.all([
-      apiJSON('/assets/items',apiKey,request),apiJSON('/assets/heroes',apiKey,request)
+      apiJSON(bucket,'/assets/items',apiKey,request),apiJSON(bucket,'/assets/heroes',apiKey,request)
     ]);
     if (!Array.isArray(items) || !Array.isArray(heroes)) throw Error('Invalid item reference response');
     const data = normalizeCatalog(items,heroes);
@@ -99,7 +131,7 @@ export async function getReview(bucket, id, apiKey, references, request = fetch,
   if (cached && !needsRebuild(cached)) return cached;
   try {
     const catalog = references || await itemReferences(bucket,apiKey,request);
-    const metadata = await apiJSON('/matches/'+id+'/metadata'+(background?'?disable_steam=true':''),apiKey,request);
+    const metadata = await apiJSON(bucket,'/matches/'+id+'/metadata'+(background?'?disable_steam=true':''),apiKey,request);
     const review = buildReview(metadata,catalog);
     if (review.id!==id) throw Error('Metadata match ID mismatch');
     await bucket.put(cacheKey,JSON.stringify(review));
@@ -163,6 +195,7 @@ export async function getInsights(bucket) {
 // 1. reviews never fetched; 2. reviews without a summary (saved before summaries existed);
 // 3. recent reviews still waiting for their damage matrix.
 export async function enrichHistory(bucket, apiKey, recovered, limit = 12, request = fetch) {
+  if (await reviewWait(bucket)) return 0;
   const {state} = await readArchive(bucket,recovered);
   const reviews = new Set((await listKeys(bucket,reviewPrefix)).map(object=>object.key));
   const summaries = new Set((await listKeys(bucket,summaryPrefix)).map(object=>object.key));
@@ -184,7 +217,7 @@ export async function enrichHistory(bucket, apiKey, recovered, limit = 12, reque
       try {await getReview(bucket,id,apiKey,references,request,{force:true,background:true});saved++;}
       catch(error) {
         // Stop at the first rate limit instead of spending the rest of the queue on refusals.
-        if (error instanceof SourceError&&error.status===429) rateLimited=true;
+        if (error instanceof SourceError && (error.status === 429 || error.retryAfter)) rateLimited=true;
         console.error('Warden review pending',id,error.message);
       }
     }));

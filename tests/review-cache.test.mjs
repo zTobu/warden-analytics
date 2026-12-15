@@ -99,4 +99,41 @@ test('enrichment stops at the first rate limit instead of spending the queue', a
   const {request, calls} = source({failing: true, failStatus: 429});
   assert.equal(await enrichHistory(bucket, undefined, [], 12, request), 0);
   assert.equal(calls.length, 3);
+  assert.equal(await enrichHistory(bucket, undefined, [], 12, request), 0);
+  assert.equal(calls.length, 3);
+});
+
+test('review backoff keeps the longest parallel wait, serves cached reviews and expires', async t => {
+  const bucket = memoryBucket();
+  const start = Date.now();
+  let now = start;
+  t.mock.method(Date, 'now', () => now);
+  await bucket.put('warden/item-references-v3.json', JSON.stringify(references));
+  const matches = [1, 2, 3, 4].map(id => ({id, hero: 25, start: id}));
+  await bucket.put('warden/111324945/history-v1.json', JSON.stringify({matches}));
+  const online = source();
+  await getReview(bucket, 7, undefined, references, online.request);
+  const waits = [30, 600, 60];
+  const limited = async () => new Response('busy', {status: 429, headers: {'Retry-After': String(waits.shift())}});
+  assert.equal(await enrichHistory(bucket, undefined, [], 12, limited), 0);
+  assert.equal(waits.length, 0);
+  now += 599000;
+  assert.equal(await enrichHistory(bucket, undefined, [], 12, online.request), 0);
+  assert.equal((await getReview(bucket, 7, undefined, references, online.request)).id, 7);
+  await assert.rejects(getReview(bucket, 1, undefined, references, online.request),
+    error => error.status === 429 && error.retryAfter === 1);
+  assert.equal(online.calls.length, 1);
+  now += 1000;
+  assert.equal(await enrichHistory(bucket, undefined, [], 12, online.request), 4);
+  assert.equal(online.calls.length, 5);
+});
+
+test('a manual review receiving Retry-After also pauses background requests', async () => {
+  const bucket = memoryBucket();
+  await bucket.put('warden/111324945/history-v1.json', JSON.stringify({matches: [{id: 1, hero: 25}]}));
+  const limited = async () => new Response('busy', {status: 503, headers: {'Retry-After': '120'}});
+  await assert.rejects(getReview(bucket, 1, undefined, references, limited), /retry in 2 min/);
+  const online = source();
+  assert.equal(await enrichHistory(bucket, undefined, [], 12, online.request), 0);
+  assert.equal(online.calls.length, 0);
 });
