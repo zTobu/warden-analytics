@@ -1,5 +1,7 @@
 # Warden Analytics
 
+Source repository: [zTobu/warden-analytics](https://github.com/zTobu/warden-analytics), branch `main`.
+
 The private site keeps Scrims161’s Warden match log and the original December 2026 research archive. The home page shows performance statistics, recent form, an economy trend, and a searchable match table. Open /matches.html for the full-width match history or /research.html for the preserved research archive.
 
 ## Updating the match log
@@ -15,3 +17,7 @@ Edit the archive HTML, JS, and data in dist/ and the backend in worker/. Run pyt
 ## Dashboard development
 
 Run `python scripts/build.py`, then `npm run dev`. The development adapter executes the built Worker Fetch handler using the recovered history and an in-memory R2 adapter; it never writes production storage. The dashboard reads /api/matches, uses Berlin time, and computes metrics for the selected period. Result/search filters narrow the match table; period selection scopes both performance and match history. Detailed reviews use the existing per-match review endpoint.
+
+## Git workflow
+
+Commit source changes to `main` and push to the GitHub `origin`. The repository retains the original GitHub commit and the published site's development history. Site releases use the Sites source repository and publishing workflow with the project identity in `.openai/hosting.json`. Keep API keys in the hosting environment's secret settings.
