@@ -1,0 +1,17 @@
+# Warden Analytics
+
+The private site keeps Scrims161’s Warden match log and the original December 2026 research archive. The home page shows performance statistics, recent form, an economy trend, and a searchable match table. Open /matches.html for the full-width match history or /research.html for the preserved research archive.
+
+## Updating the match log
+
+POST /api/matches/sync to import the full available Deadlock API match history for account 111324945, hero 25. The server merges by match ID in R2, retains previously seen matches, checks for concurrent writes, and reads back the result. GET /api/matches returns the statistics and the last successful check. If the source is unavailable, the next successful check catches up. The site owner can also request a refresh in the match log.
+
+An unattended task can retrieve the current site URL and private service-access credential with Sites get_site. Send the credential only to that site's origin as OAI-Sites-Authorization: Bearer followed by the token. Never print or store it. Call the sync endpoint, then read the match log and verify checkedAt and recorded count. Report source or access errors without advancing the checkpoint. The Worker fetches the source itself. Updates require no deployment.
+
+## Build
+
+Edit the archive HTML, JS, and data in dist/ and the backend in worker/. Run python scripts/build.py to regenerate dist/server/index.js. Package that Worker and .openai/hosting.json for Sites. The archival downloads contain the original research snapshot. /api/matches exports the current match log.
+
+## Dashboard development
+
+Run `python scripts/build.py`, then `npm run dev`. The development adapter executes the built Worker Fetch handler using the recovered history and an in-memory R2 adapter; it never writes production storage. The dashboard reads /api/matches, uses Berlin time, and computes metrics for the selected period. Result/search filters narrow the match table; period selection scopes both performance and match history. Detailed reviews use the existing per-match review endpoint.

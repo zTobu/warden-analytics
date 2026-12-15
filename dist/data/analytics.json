@@ -1,0 +1,298 @@
+{
+  "title": "Warden Analytics",
+  "saved_on": "2026-12-14",
+  "timezone": "Europe/Berlin",
+  "mode": "saved_snapshot",
+  "provenance": {
+    "reference_chat": "https://chatgpt.com/s/cx_6b200109b87881919642746791048e83",
+    "content_source": "Saved user and assistant messages from the connected Warden analytics conversation. Raw API files from the original computer are not included.",
+    "scope": "Personal repository for Scrims161. Values are dated findings, not a live API feed."
+  },
+  "profile": {
+    "name": "Scrims",
+    "handle": "Scrims161",
+    "steam_url": "https://steamcommunity.com/id/Scrims161/",
+    "steam_id64": "76561198071590673",
+    "deadlock_account_id": 111324945,
+    "hero": "Warden",
+    "hero_id": 25
+  },
+  "history_snapshot": {
+    "warden": {
+      "wins": 21,
+      "losses": 20,
+      "matches": 41,
+      "win_rate_percent": 51.2
+    },
+    "last_20_scored": {
+      "wins": 12,
+      "losses": 8,
+      "win_rate_percent": 60
+    },
+    "all_scored": {
+      "wins": 60,
+      "losses": 60,
+      "win_rate_percent": 50
+    },
+    "scope": "Matches available through the API at the time of the source conversation."
+  },
+  "latest_saved_match": {
+    "match_id": 154230711,
+    "result": "loss",
+    "hero": "Warden",
+    "kills": 5,
+    "deaths": 10,
+    "assists": 6,
+    "duration": "37:03",
+    "started_local": "2026-12-14T14:27:00",
+    "timezone": "Europe/Berlin",
+    "lane_partner": "Mina",
+    "lane_opponents": [
+      "Haze",
+      "Paradox"
+    ],
+    "first_death_times": [
+      "5:46",
+      "7:56",
+      "10:03",
+      "11:54"
+    ],
+    "time_dead": "6:43",
+    "souls_lost_to_deaths": 3758,
+    "purchase_checkpoints": [
+      {
+        "time": "1:01",
+        "item": "High-Velocity Rounds"
+      },
+      {
+        "time": "3:33",
+        "item": "Opening Rounds"
+      },
+      {
+        "time": "7:59",
+        "item": "Healbane"
+      },
+      {
+        "time": "8:01",
+        "item": "Quicksilver Reload (Flask)"
+      },
+      {
+        "time": "17:29",
+        "item": "Toxic Bullets"
+      },
+      {
+        "time": "17:30",
+        "item": "Arcane Surge"
+      },
+      {
+        "time": "21:20",
+        "item": "Dispel Magic"
+      },
+      {
+        "time": "25:49",
+        "item": "Boundless Spirit"
+      },
+      {
+        "time": "28:21",
+        "item": "Battle Vest"
+      },
+      {
+        "time": "32:06",
+        "item": "Mercurial Magnum"
+      }
+    ],
+    "checkpoints_scope": "Reported purchase checkpoints only; not a complete purchase or ability-upgrade timeline.",
+    "net_worth_checkpoints": [
+      {
+        "minute": 12,
+        "souls": 7011
+      },
+      {
+        "minute": 20,
+        "souls": 17298
+      }
+    ],
+    "source_url": "https://api.deadlock-api.com/v1/matches/154230711/metadata",
+    "review_limit": "Positioning and execution require a replay. Purchase-priority recommendations do not prove a different outcome."
+  },
+  "item_study": {
+    "date_from": "2026-12-07",
+    "date_to": "2026-12-13",
+    "ranks": "all",
+    "hero_id": 25,
+    "metric": "Adjusted eventual match win lift in percentage points",
+    "methodology": "Compared with other purchases of the same tier in similar game situations, adjusting for timing and estimated team win probability. Reported uncertainty intervals include sampling uncertainty and an allowance for hidden confounding. Observational associations, not causal effects or a proven purchase order.",
+    "rows": [
+      {
+        "item": "Extra Health",
+        "timing": "0–5 min",
+        "start_min": 0,
+        "end_min": 5,
+        "souls": 800,
+        "lift_pp": 2.78,
+        "interval_low_pp": 2.28,
+        "interval_high_pp": 3.27,
+        "purchases": 55137
+      },
+      {
+        "item": "High-Velocity Rounds",
+        "timing": "0–5 min",
+        "start_min": 0,
+        "end_min": 5,
+        "souls": 800,
+        "lift_pp": 2.03,
+        "interval_low_pp": 1.65,
+        "interval_high_pp": 2.42,
+        "purchases": 258254
+      },
+      {
+        "item": "Opening Rounds",
+        "timing": "0–5 min",
+        "start_min": 0,
+        "end_min": 5,
+        "souls": 1600,
+        "lift_pp": 2.21,
+        "interval_low_pp": 1.8,
+        "interval_high_pp": 2.61,
+        "purchases": 165794
+      },
+      {
+        "item": "Battle Vest",
+        "timing": "0–5 min",
+        "start_min": 0,
+        "end_min": 5,
+        "souls": 1600,
+        "lift_pp": 1.96,
+        "interval_low_pp": 1.36,
+        "interval_high_pp": 2.56,
+        "purchases": 29722
+      },
+      {
+        "item": "Rapid Rounds",
+        "timing": "5–10 min",
+        "start_min": 5,
+        "end_min": 10,
+        "souls": 800,
+        "lift_pp": 2.35,
+        "interval_low_pp": 1.94,
+        "interval_high_pp": 2.77,
+        "purchases": 135284
+      },
+      {
+        "item": "Swift Striker",
+        "timing": "5–10 min",
+        "start_min": 5,
+        "end_min": 10,
+        "souls": 1600,
+        "lift_pp": 1.95,
+        "interval_low_pp": 1.52,
+        "interval_high_pp": 2.37,
+        "purchases": 116682
+      },
+      {
+        "item": "Extended Magazine",
+        "timing": "5–10 min",
+        "start_min": 5,
+        "end_min": 10,
+        "souls": 800,
+        "lift_pp": 1.59,
+        "interval_low_pp": 1.18,
+        "interval_high_pp": 2.01,
+        "purchases": 133531
+      },
+      {
+        "item": "Restorative Shot",
+        "timing": "0–5 min",
+        "start_min": 0,
+        "end_min": 5,
+        "souls": null,
+        "lift_pp": -0.22,
+        "interval_low_pp": -0.8,
+        "interval_high_pp": 0.36,
+        "purchases": 33133
+      },
+      {
+        "item": "Restorative Shot",
+        "timing": "5–10 min",
+        "start_min": 5,
+        "end_min": 10,
+        "souls": null,
+        "lift_pp": -2.87,
+        "interval_low_pp": -5.02,
+        "interval_high_pp": -0.71,
+        "purchases": 1557
+      }
+    ]
+  },
+  "records": [
+    {
+      "id": "match-review",
+      "title": "Buy protection before the next damage upgrade",
+      "category": "match",
+      "category_label": "Match review",
+      "description": "Match 154230711 · Warden · 5 / 10 / 6 · 37:03",
+      "date": "2026-12-14",
+      "tags": [
+        "match",
+        "Warden",
+        "defense",
+        "Battle Vest",
+        "Boundless Spirit",
+        "Haze",
+        "Paradox"
+      ],
+      "file": "data/match-154230711-review.md"
+    },
+    {
+      "id": "lane-study",
+      "title": "Which laning items have the strongest evidence?",
+      "category": "research",
+      "category_label": "Item research",
+      "description": "A timing-aware shortlist from the 7–13 Dec Warden sample.",
+      "date": "2026-12-14",
+      "tags": [
+        "items",
+        "High-Velocity Rounds",
+        "Extra Health",
+        "Opening Rounds",
+        "Battle Vest",
+        "Rapid Rounds",
+        "Swift Striker",
+        "Extended Magazine",
+        "laning"
+      ],
+      "file": "data/warden-laning-research.md"
+    },
+    {
+      "id": "restorative-shot",
+      "title": "Restorative Shot: a situational sustain purchase",
+      "category": "research",
+      "category_label": "Item research",
+      "description": "An inconclusive early result, and why matchup context still matters.",
+      "date": "2026-12-14",
+      "tags": [
+        "Restorative Shot",
+        "sustain",
+        "lane",
+        "uncertainty"
+      ],
+      "file": "data/restorative-shot.md"
+    },
+    {
+      "id": "warp-stone",
+      "title": "Warp Stone, and the value of reaching your target",
+      "category": "build",
+      "category_label": "Build note",
+      "description": "Access, repositioning, and committing to Last Stand.",
+      "date": "2026-12-14",
+      "tags": [
+        "Warp Stone",
+        "positioning",
+        "Last Stand",
+        "mobility",
+        "build"
+      ],
+      "file": "data/warp-stone.md"
+    }
+  ]
+}
