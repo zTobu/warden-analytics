@@ -21,3 +21,11 @@ Run `python scripts/build.py`, then `npm run dev`. The development adapter execu
 ## Git workflow
 
 Commit source changes to `main` and push to the GitHub `origin`. The repository retains the original GitHub commit and the published site's development history. Site releases use the Sites source repository and publishing workflow with the project identity in `.openai/hosting.json`. Keep API keys in the hosting environment's secret settings.
+
+## Detailed match reviews
+
+The match-history review button opens a full review window. The saved match in the research archive uses the same scoreboard and analysis, with the original coaching note retained underneath. Review tabs cover both teams' statistics and end builds, enemy damage sources and healing, per-item mechanics and measured contributions by affected hero, counterbuy decisions, purchases, deaths, and economy checkpoints.
+
+`worker/review-details.mjs` constructs version 3 reviews. Generic damage categories form totals; named item and ability damage remain a separate breakdown. Healing, regeneration, healing prevented, and damage use separate matrix stat types. Current catalog effects and upgrade estimates are labeled separately from match measurements. Missing attribution stays unknown rather than implying an item had no value. Cached reviews and item references use version 3 keys so earlier summaries remain preserved.
+
+Run `npm test` for scoreboard, damage accounting, item attribution, inventory, and missing-data regression checks. Build with `npm run build` after source changes.
