@@ -91,7 +91,7 @@ async function refresh(){
     const receipt=await response.json().catch(()=>({}));
     if(!response.ok)throw Error(receipt.error||'Sync failed (HTTP '+response.status+')');
     await load();
-    if(receipt.skipped)statusLine.textContent+=' · Checked less than a minute ago, so no new request was made.';
+    if(receipt.skipped){const minutes=Math.max(1,Math.ceil((Date.parse(receipt.nextSyncAt)-Date.now())/60000));statusLine.textContent+=` · Checked recently, so no new request was made. Next live check in ${Number.isFinite(minutes)?minutes:'a few'} min.`;}
     loadInsights();
   }
   catch(error){statusLine.textContent=(reportData?'Refresh failed: ':'Could not load match history: ')+error.message+(reportData?'. Your recorded matches remain available below.':'. Use Refresh matches to retry.');}

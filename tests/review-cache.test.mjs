@@ -12,11 +12,11 @@ function metadata(id, withMatrix = true) {
     ...(withMatrix ? {damage_matrix: {source_details: {stat_type: [], source_name: []}, damage_dealers: []}} : {})}};
 }
 // Answers /matches/<id>/metadata like the Deadlock API and counts the calls.
-function source({withMatrix = true, failing = false} = {}) {
+function source({withMatrix = true, failing = false, failStatus = 503} = {}) {
   const calls = [];
   const request = async url => {
     calls.push(url);
-    if (failing) return new Response('down', {status: 503});
+    if (failing) return new Response('down', {status: failStatus});
     return new Response(JSON.stringify(metadata(Number(url.match(/matches\/(\d+)\//)[1]), withMatrix)));
   };
   return {request, calls};
@@ -77,4 +77,26 @@ test('enrichment fetches missing reviews, then backfills reviews without summari
   assert.ok(bucket.stored.has('warden/summaries-v1/4.json'));
   assert.equal(await enrichHistory(bucket, undefined, [], 2, request), 0);
   assert.ok(!calls.some(url => url.includes('/matches/5/')));
+});
+
+test('background fetches skip the Steam fallback; reviews you open keep it', async () => {
+  const bucket = memoryBucket();
+  await bucket.put('warden/item-references-v3.json', JSON.stringify(references));
+  await bucket.put('warden/111324945/history-v1.json', JSON.stringify({checkedAt: null, matches: [{id: 1, hero: 25, start: 1, result: 'Win'}]}));
+  const opened = source();
+  await getReview(bucket, 7, undefined, references, opened.request);
+  assert.ok(!opened.calls[0].includes('disable_steam'));
+  const background = source();
+  await enrichHistory(bucket, undefined, [], 12, background.request);
+  assert.deepEqual(background.calls.map(url => url.split('/v1')[1]), ['/matches/1/metadata?disable_steam=true']);
+});
+
+test('enrichment stops at the first rate limit instead of spending the queue', async () => {
+  const bucket = memoryBucket();
+  await bucket.put('warden/item-references-v3.json', JSON.stringify(references));
+  const matches = [1, 2, 3, 4, 5, 6, 7].map(id => ({id, hero: 25, start: id, result: 'Win'}));
+  await bucket.put('warden/111324945/history-v1.json', JSON.stringify({checkedAt: null, matches}));
+  const {request, calls} = source({failing: true, failStatus: 429});
+  assert.equal(await enrichHistory(bucket, undefined, [], 12, request), 0);
+  assert.equal(calls.length, 3);
 });

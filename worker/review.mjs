@@ -1,4 +1,4 @@
-import {fetchSource, readArchive, isMainHero} from './tracking.mjs';
+import {SourceError, fetchSource, readArchive, isMainHero} from './tracking.mjs';
 import {normalizeCatalog, createReviewDetails} from './review-details.mjs';
 import {aggregate, summarizeReview} from './aggregate.mjs';
 
@@ -90,14 +90,16 @@ export function needsRebuild(review, now = Date.now()) {
   return !Array.isArray(review.self?.soulsTimeline) || awaitingMatrix(review, now);
 }
 
-export async function getReview(bucket, id, apiKey, references, request = fetch, {force = false} = {}) {
+// `background` work skips the API's Steam fallback (2 requests/hour per IP without a key) and
+// leaves it for reviews the owner opens; a match the API has not stored yet is retried next sync.
+export async function getReview(bucket, id, apiKey, references, request = fetch, {force = false, background = false} = {}) {
   const cacheKey = reviewPrefix+id+'.json';
   const cachedObject = force ? null : await bucket.get(cacheKey);
   const cached = cachedObject ? await cachedObject.json() : null;
   if (cached && !needsRebuild(cached)) return cached;
   try {
     const catalog = references || await itemReferences(bucket,apiKey,request);
-    const metadata = await apiJSON('/matches/'+id+'/metadata',apiKey,request);
+    const metadata = await apiJSON('/matches/'+id+'/metadata'+(background?'?disable_steam=true':''),apiKey,request);
     const review = buildReview(metadata,catalog);
     if (review.id!==id) throw Error('Metadata match ID mismatch');
     await bucket.put(cacheKey,JSON.stringify(review));
@@ -176,12 +178,17 @@ export async function enrichHistory(bucket, apiKey, recovered, limit = 12, reque
   }
   if (!queue.length) return 0;
   const references = await itemReferences(bucket,apiKey,request);
-  let saved = 0;
-  for (let offset=0;offset<queue.length;offset+=3) {
+  let saved = 0, rateLimited = false;
+  for (let offset=0;offset<queue.length&&!rateLimited;offset+=3) {
     await Promise.all(queue.slice(offset,offset+3).map(async id=>{
-      try {await getReview(bucket,id,apiKey,references,request,{force:true});saved++;}
-      catch(error) {console.error('Warden review pending',id,error.message);}
+      try {await getReview(bucket,id,apiKey,references,request,{force:true,background:true});saved++;}
+      catch(error) {
+        // Stop at the first rate limit instead of spending the rest of the queue on refusals.
+        if (error instanceof SourceError&&error.status===429) rateLimited=true;
+        console.error('Warden review pending',id,error.message);
+      }
     }));
   }
+  if (rateLimited) console.error('Warden enrichment paused: Deadlock API rate limit reached');
   return saved;
 }

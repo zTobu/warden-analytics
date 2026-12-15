@@ -1,10 +1,19 @@
-import {accountId, heroId, syncCooldownMs} from './config.mjs';
+import {accountId, heroId, syncCooldownWithKeyMs, syncCooldownWithoutKeyMs, maxBackoffMs} from './config.mjs';
 
 const historyURL = 'https://api.deadlock-api.com/v1/players/' + accountId + '/match-history';
 const key = 'warden/' + accountId + '/history-v1.json';
+// When the API last asked us to wait (Retry-After), so later syncs do not keep calling it meanwhile.
+const backoffKey = 'warden/' + accountId + '/sync-backoff-v1.json';
 
 // An upstream failure whose message is safe and useful to show to the site owner.
-export class SourceError extends Error {}
+// `status` is the API's HTTP status and `retryAfter` the seconds it asked us to wait, when known.
+export class SourceError extends Error {
+  constructor(message, {status = null, retryAfter = null} = {}) {
+    super(message);
+    this.status = status;
+    this.retryAfter = retryAfter;
+  }
+}
 
 function nonnegative(value) {
   return Number.isSafeInteger(value) && value >= 0 ? value : null;
@@ -92,9 +101,25 @@ export function report(state, heroNames) {
     heroes: heroSummary(state.matches, heroNames)};
 }
 
+// Seconds from a Retry-After header, which may be a number of seconds or an HTTP date.
+export function retryAfterSeconds(value, now = Date.now()) {
+  if (!value) return null;
+  const text = String(value).trim();
+  const seconds = /^\d+$/.test(text) ? Number(text) : Math.ceil((Date.parse(text) - now) / 1000);
+  return Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds, maxBackoffMs / 1000) : null;
+}
+
+export function waitText(seconds) {
+  if (seconds < 90) return seconds + ' s';
+  const minutes = Math.ceil(seconds / 60);
+  return minutes < 90 ? minutes + ' min' : Math.round(minutes / 6) / 10 + ' h';
+}
+
 function describeFailure(status, body) {
   const code = body.match(/(?:error code|error)[ :]+(10[0-9]{2})/i)?.[1];
-  if (status === 429) return 'rate limited, retry later';
+  if (status === 429) return 'rate limited';
+  if (status === 503) return 'busy';
+  if (status === 504) return 'query timed out';
   if (/protected account|protected user/i.test(body)) return 'protected account';
   if (/forbidden.*domain|domain forbidden|not allowed.*host/i.test(body)) return 'domain restriction';
   if (/just a moment|cf-chl|challenge-platform/i.test(body)) return 'browser challenge';
@@ -113,20 +138,39 @@ export async function fetchSource(url, getter, apiKey, timeout) {
   }
   if (!response.ok) {
     const body = (await response.text()).slice(0, 12000);
-    throw new SourceError('Deadlock API returned HTTP ' + response.status + ' (' + describeFailure(response.status, body) + ')');
+    const retryAfter = retryAfterSeconds(response.headers.get('Retry-After'));
+    const wait = retryAfter ? '; retry in ' + waitText(retryAfter) : response.status === 429 ? '; retry later' : '';
+    throw new SourceError('Deadlock API returned HTTP ' + response.status + ' (' + describeFailure(response.status, body) + wait + ')',
+      {status: response.status, retryAfter});
   }
   try { return await response.json(); }
   catch { throw new SourceError('Deadlock API returned invalid JSON'); }
 }
 
-export async function sync(bucket, getHistory = fetch, recovered = [], apiKey, {now = Date.now, cooldownMs = syncCooldownMs} = {}) {
+export async function sync(bucket, getHistory = fetch, recovered = [], apiKey,
+  {now = Date.now, cooldownMs = apiKey ? syncCooldownWithKeyMs : syncCooldownWithoutKeyMs} = {}) {
   const current = await readArchive(bucket, recovered);
   const last = Date.parse(current.state.checkedAt);
   if (Number.isFinite(last) && now() - last < cooldownMs) {
     return {checkedAt: current.state.checkedAt, imported: 0, recorded: current.state.matches.length,
-      mainHeroGames: current.state.matches.filter(isMainHero).length, skipped: 'checked recently'};
+      mainHeroGames: current.state.matches.filter(isMainHero).length, skipped: 'checked recently',
+      nextSyncAt: new Date(last + cooldownMs).toISOString()};
   }
-  const history = await fetchSource(historyURL, getHistory, apiKey, 25000);
+  const backoff = await bucket.get(backoffKey);
+  const until = backoff ? Date.parse((await backoff.json()).until) : NaN;
+  if (until > now()) {
+    const seconds = Math.ceil((until - now()) / 1000);
+    throw new SourceError('Deadlock API asked us to wait; next live check in ' + waitText(seconds), {status: 429, retryAfter: seconds});
+  }
+  let history;
+  try {
+    history = await fetchSource(historyURL, getHistory, apiKey, 25000);
+  } catch (error) {
+    if (error instanceof SourceError && error.retryAfter) {
+      await bucket.put(backoffKey, JSON.stringify({until: new Date(now() + error.retryAfter * 1000).toISOString(), status: error.status}));
+    }
+    throw error;
+  }
   if (!Array.isArray(history) || history.some(row => !Number.isInteger(row?.hero_id) || row.account_id !== accountId)) {
     throw new SourceError('Deadlock API returned an unexpected player history');
   }

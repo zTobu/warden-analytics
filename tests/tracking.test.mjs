@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {record, report, sync, readArchive, SourceError} from '../worker/tracking.mjs';
+import {record, report, sync, readArchive, SourceError, retryAfterSeconds, waitText} from '../worker/tracking.mjs';
 import {memoryBucket} from '../scripts/memory-bucket.mjs';
 
 const row = (fields = {}) => ({account_id: 111324945, hero_id: 25, match_id: 1, start_time: 1000, player_match_outcome: 1,
@@ -43,7 +43,7 @@ test('sync merges by match ID and never replaces a known value with a missing on
   const bucket = memoryBucket();
   let now = 0;
   await sync(bucket, reply([row()]), [], undefined, {now: () => now});
-  now = 120000;
+  now = 400000;
   const receipt = await sync(bucket, reply([row({net_worth: null, player_match_outcome: 0}), row({match_id: 2, hero_id: 7})]), [], undefined, {now: () => now});
   assert.equal(receipt.recorded, 2);
   assert.equal(receipt.mainHeroGames, 1);
@@ -53,23 +53,56 @@ test('sync merges by match ID and never replaces a known value with a missing on
   assert.equal(first.result, 'Win');
 });
 
-test('sync within the cooldown does not call the API again', async () => {
+test('sync cooldown is 6 minutes without an API key and 1 minute with one', async () => {
+  for (const [apiKey, cooldown] of [[undefined, 360000], ['key', 60000]]) {
+    const bucket = memoryBucket();
+    let calls = 0, now = 0;
+    const source = async () => { calls++; return new Response(JSON.stringify([row()])); };
+    await sync(bucket, source, [], apiKey, {now: () => now});
+    now = cooldown - 1000;
+    const receipt = await sync(bucket, source, [], apiKey, {now: () => now});
+    assert.equal(calls, 1);
+    assert.equal(receipt.skipped, 'checked recently');
+    assert.equal(receipt.nextSyncAt, new Date(cooldown).toISOString());
+    now = cooldown + 1000;
+    await sync(bucket, source, [], apiKey, {now: () => now});
+    assert.equal(calls, 2);
+  }
+});
+
+test('a Retry-After from the API is shown and respected by later syncs', async () => {
   const bucket = memoryBucket();
-  let calls = 0, now = 0;
-  const source = async () => { calls++; return new Response(JSON.stringify([row()])); };
-  await sync(bucket, source, [], undefined, {now: () => now});
+  let calls = 0, now = 0, limited = true;
+  const source = async () => {
+    calls++;
+    return limited ? new Response('slow down', {status: 429, headers: {'Retry-After': '120'}}) : new Response(JSON.stringify([row()]));
+  };
+  await assert.rejects(sync(bucket, source, [], undefined, {now: () => now}),
+    error => error.status === 429 && error.retryAfter === 120 && /HTTP 429 \(rate limited; retry in 2 min\)/.test(error.message));
   now = 30000;
-  const receipt = await sync(bucket, source, [], undefined, {now: () => now});
+  await assert.rejects(sync(bucket, source, [], undefined, {now: () => now}), /next live check in 2 min/);
   assert.equal(calls, 1);
-  assert.equal(receipt.skipped, 'checked recently');
-  now = 61000;
-  await sync(bucket, source, [], undefined, {now: () => now});
+  now = 121000;
+  limited = false;
+  const receipt = await sync(bucket, source, [], undefined, {now: () => now});
   assert.equal(calls, 2);
+  assert.equal(receipt.recorded, 1);
+});
+
+test('Retry-After accepts seconds or an HTTP date, ignores nonsense and caps long waits', () => {
+  const now = Date.parse('2026-12-15T12:00:00Z');
+  assert.equal(retryAfterSeconds('30', now), 30);
+  assert.equal(retryAfterSeconds('Tue, 15 Dec 2026 12:01:00 GMT', now), 60);
+  assert.equal(retryAfterSeconds('soon', now), null);
+  assert.equal(retryAfterSeconds('0', now), null);
+  assert.equal(retryAfterSeconds(null, now), null);
+  assert.equal(retryAfterSeconds('999999', now), 21600);
+  assert.deepEqual([waitText(45), waitText(120), waitText(21600)], ['45 s', '2 min', '6 h']);
 });
 
 test('source failures become SourceErrors with a readable reason and leave the archive untouched', async () => {
   const bucket = memoryBucket();
-  await assert.rejects(sync(bucket, reply('slow down', 429)), error => error instanceof SourceError && /HTTP 429 \(rate limited/.test(error.message));
+  await assert.rejects(sync(bucket, reply('slow down', 429)), error => error instanceof SourceError && /HTTP 429 \(rate limited; retry later\)/.test(error.message));
   await assert.rejects(sync(bucket, reply('This is a protected account', 403)), /protected account/);
   await assert.rejects(sync(bucket, async () => { throw new TypeError('fetch failed'); }), /unreachable \(network error\)/);
   await assert.rejects(sync(bucket, reply([{account_id: 1, hero_id: 25}])), /unexpected player history/);
