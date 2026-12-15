@@ -1,6 +1,16 @@
+import {fetchSource, readArchive, isMainHero} from './tracking.mjs';
+import {normalizeCatalog, createReviewDetails} from './review-details.mjs';
+import {aggregate, summarizeReview} from './aggregate.mjs';
+
 const apiRoot = 'https://api.deadlock-api.com/v1';
+const referencesKey = 'warden/item-references-v3.json';
+const reviewPrefix = 'warden/reviews-v3/';
+const summaryPrefix = 'warden/summaries-v1/';
+const insightsKey = 'warden/insights-v1.json';
+// A review built before the match's damage matrix was published is rebuilt after this long.
+const incompleteRetryMs = 6 * 3600000;
 const reviewVersion = 3;
-const threatGuide = [
+export const threatGuide = [
   {id:'bullet', title:'Sustained bullet pressure', heroes:['Haze','Wraith','Vindicta'], items:['Battle Vest','Bullet Resilience','Metal Skin'],
     risk:'Long exposure to gunfire can end Last Stand before its healing stabilizes you.',
     action:'Buy persistent bullet protection when gun damage dominates. Consider Metal Skin for a timed bullet-damage window, and use cover during its downtime.',
@@ -43,63 +53,135 @@ const threatGuide = [
     tradeoff:'A timing or target adjustment may solve this without a purchase. Buy utility only when it also serves your build.'}
 ];
 
-async function apiJSON(path, apiKey, request = fetch) {
-  const headers = {Accept:'application/json','User-Agent':'WardenAnalytics/1.0 (personal match tracker)'};
-  if (apiKey) headers['X-API-Key'] = apiKey;
-  const response = await request(apiRoot+path, {headers, signal:AbortSignal.timeout(20000)});
-  if (!response.ok) throw Error('Match detail source returned HTTP '+response.status);
-  return response.json();
+function apiJSON(path, apiKey, request = fetch) {
+  return fetchSource(apiRoot+path, request, apiKey, 20000);
 }
 
-export async function itemReferences(bucket, apiKey) {
-  const cached = await bucket.get('warden/item-references-v3.json');
-  if (cached) {
-    const data = await cached.json();
-    if (Date.now()-Date.parse(data.fetchedAt)<86400000) return data;
+export async function itemReferences(bucket, apiKey, request = fetch) {
+  const cachedObject = await bucket.get(referencesKey);
+  const cached = cachedObject ? await cachedObject.json() : null;
+  if (cached && Date.now()-Date.parse(cached.fetchedAt)<86400000) return cached;
+  try {
+    const [items, heroes] = await Promise.all([
+      apiJSON('/assets/items',apiKey,request),apiJSON('/assets/heroes',apiKey,request)
+    ]);
+    if (!Array.isArray(items) || !Array.isArray(heroes)) throw Error('Invalid item reference response');
+    const data = normalizeCatalog(items,heroes);
+    await bucket.put(referencesKey,JSON.stringify(data));
+    return data;
+  } catch (error) {
+    if (cached) { console.error('Item catalog refresh failed; using the previous copy:',error.message); return cached; }
+    throw error;
   }
-  const [items, heroes] = await Promise.all([
-    apiJSON('/assets/items',apiKey),apiJSON('/assets/heroes',apiKey)
-  ]);
-  if (!Array.isArray(items) || !Array.isArray(heroes)) throw Error('Invalid item reference response');
-  const data = normalizeCatalog(items,heroes);
-  await bucket.put('warden/item-references-v3.json',JSON.stringify(data));
-  return data;
 }
 
 export function buildReview(metadata, references) {
   return createReviewDetails(metadata,references,threatGuide);
 }
 
-export async function getReview(bucket, id, apiKey, references) {
-  const cacheKey = 'warden/reviews-v3/'+id+'.json';
-  const cached = await bucket.get(cacheKey);
-  if (cached) return cached.json();
-  const catalog = references || await itemReferences(bucket,apiKey);
-  const metadata = await apiJSON('/matches/'+id+'/metadata',apiKey);
-  const review = buildReview(metadata,catalog);
-  if (review.id!==id) throw Error('Metadata match ID mismatch');
-  await bucket.put(cacheKey,JSON.stringify(review));
-  console.log('Detailed Warden review saved',id,review.enemyRows.length,review.ownPurchases.length,review.risks.length);
-  return review;
+function awaitingMatrix(record, now) {
+  if (record.matrixAvailable !== false) return false;
+  const analysed = Date.parse(record.analysedAt);
+  return !Number.isFinite(analysed) || now - analysed > incompleteRetryMs;
 }
 
-export async function enrichHistory(bucket, apiKey, recovered) {
-  const {state} = await readArchive(bucket,recovered);
-  const cachedKeys = new Set();
+// Rebuild reviews saved before souls timelines were stored, and incomplete ones once the retry window passes.
+export function needsRebuild(review, now = Date.now()) {
+  return !Array.isArray(review.self?.soulsTimeline) || awaitingMatrix(review, now);
+}
+
+export async function getReview(bucket, id, apiKey, references, request = fetch, {force = false} = {}) {
+  const cacheKey = reviewPrefix+id+'.json';
+  const cachedObject = force ? null : await bucket.get(cacheKey);
+  const cached = cachedObject ? await cachedObject.json() : null;
+  if (cached && !needsRebuild(cached)) return cached;
+  try {
+    const catalog = references || await itemReferences(bucket,apiKey,request);
+    const metadata = await apiJSON('/matches/'+id+'/metadata',apiKey,request);
+    const review = buildReview(metadata,catalog);
+    if (review.id!==id) throw Error('Metadata match ID mismatch');
+    await bucket.put(cacheKey,JSON.stringify(review));
+    await bucket.put(summaryPrefix+id+'.json',JSON.stringify(summarizeReview(review)));
+    console.log('Detailed Warden review saved',id,review.matrixAvailable?'complete':'awaiting damage matrix');
+    return review;
+  } catch (error) {
+    // An incomplete review is still better than none while the source is unavailable.
+    if (cached) { console.error('Warden review refresh failed',id,error.message); return cached; }
+    throw error;
+  }
+}
+
+async function listKeys(bucket, prefix) {
+  const objects = [];
   let cursor;
   do {
-    const page = await bucket.list({prefix:'warden/reviews-v3/',limit:1000,cursor});
-    page.objects.forEach(object=>cachedKeys.add(object.key));
+    const page = await bucket.list({prefix,limit:1000,cursor});
+    objects.push(...page.objects);
     cursor = page.truncated ? page.cursor : undefined;
   } while (cursor);
-  const missing = [...state.matches].sort((a,b)=>b.start-a.start)
-    .filter(row=>!cachedKeys.has('warden/reviews-v3/'+row.id+'.json')).slice(0,12).map(row=>row.id);
-  if (!missing.length) return;
-  const references = await itemReferences(bucket,apiKey);
-  for (let offset=0;offset<missing.length;offset+=3) {
-    await Promise.all(missing.slice(offset,offset+3).map(async id=>{
-      try {await getReview(bucket,id,apiKey,references);}
+  return objects;
+}
+
+export async function heroNames(bucket) {
+  const cached = await bucket.get(referencesKey);
+  if (!cached) return new Map();
+  const data = await cached.json();
+  return new Map((data.heroes||[]).map(hero=>[hero.id,hero.name]));
+}
+
+async function signature(objects) {
+  const text = objects.map(object=>object.key+':'+(object.etag||object.uploaded||'')).sort().join('|');
+  const digest = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map(byte=>byte.toString(16).padStart(2,'0')).join('');
+}
+
+// Cross-match patterns from every review summary. Rebuilt only when a summary is added or replaced.
+export async function getInsights(bucket) {
+  const objects = await listKeys(bucket,summaryPrefix);
+  const current = await signature(objects);
+  const cached = await bucket.get(insightsKey);
+  if (cached) {
+    const data = await cached.json();
+    if (data.signature===current) return data.insights;
+  }
+  const summaries = [];
+  for (let offset=0;offset<objects.length;offset+=20) {
+    const batch = await Promise.all(objects.slice(offset,offset+20).map(async object=>{
+      const stored = await bucket.get(object.key);
+      return stored ? stored.json() : null;
+    }));
+    summaries.push(...batch.filter(Boolean));
+  }
+  const insights = {...aggregate(summaries),builtAt:new Date().toISOString()};
+  await bucket.put(insightsKey,JSON.stringify({signature:current,insights}));
+  return insights;
+}
+
+// Background work after a sync, newest matches first and at most `limit` source requests:
+// 1. reviews never fetched; 2. reviews without a summary (saved before summaries existed);
+// 3. recent reviews still waiting for their damage matrix.
+export async function enrichHistory(bucket, apiKey, recovered, limit = 12, request = fetch) {
+  const {state} = await readArchive(bucket,recovered);
+  const reviews = new Set((await listKeys(bucket,reviewPrefix)).map(object=>object.key));
+  const summaries = new Set((await listKeys(bucket,summaryPrefix)).map(object=>object.key));
+  const ids = state.matches.filter(isMainHero).sort((a,b)=>(b.start??0)-(a.start??0)).map(row=>row.id);
+  const queue = ids.filter(id=>!reviews.has(reviewPrefix+id+'.json'))
+    .concat(ids.filter(id=>reviews.has(reviewPrefix+id+'.json')&&!summaries.has(summaryPrefix+id+'.json')))
+    .slice(0,limit);
+  for (const id of ids.slice(0,30)) {
+    if (queue.length>=limit) break;
+    if (queue.includes(id)||!summaries.has(summaryPrefix+id+'.json')) continue;
+    const stored = await bucket.get(summaryPrefix+id+'.json');
+    if (stored&&awaitingMatrix(await stored.json(),Date.now())) queue.push(id);
+  }
+  if (!queue.length) return 0;
+  const references = await itemReferences(bucket,apiKey,request);
+  let saved = 0;
+  for (let offset=0;offset<queue.length;offset+=3) {
+    await Promise.all(queue.slice(offset,offset+3).map(async id=>{
+      try {await getReview(bucket,id,apiKey,references,request,{force:true});saved++;}
       catch(error) {console.error('Warden review pending',id,error.message);}
     }));
   }
+  return saved;
 }

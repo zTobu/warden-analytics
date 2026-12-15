@@ -1,3 +1,5 @@
+import {accountId, heroId} from './config.mjs';
+
 const reviewGroups = new Set(['Bullet','Ability','Melee','Misc','UnknownAbility']);
 const reviewNumber = value => Number.isFinite(value) ? value : null;
 const reviewSum = values => values.some(Number.isFinite) ? values.filter(Number.isFinite).reduce((a,b)=>a+b,0) : null;
@@ -35,6 +37,11 @@ export function normalizeCatalog(items,heroes,fetchedAt=new Date().toISOString()
 
 function reviewEndStats(player) {
   return [...(player.stats||[])].sort((a,b)=>(a.time_stamp_s??0)-(b.time_stamp_s??0)).at(-1)||{};
+}
+// Every recorded [game time, net worth] sample, oldest first, so souls can be compared at any point of the match.
+function reviewTimeline(player) {
+  return (player.stats||[]).filter(stat=>Number.isFinite(stat?.time_stamp_s)&&Number.isFinite(stat.net_worth))
+    .map(stat=>[stat.time_stamp_s,stat.net_worth]).sort((a,b)=>a[0]-b[0]);
 }
 function reviewPurchases(player,catalog,duration) {
   return (player.items||[]).filter(event=>{
@@ -151,7 +158,7 @@ function reviewItemAssessment(item,owner,opponents,context,deaths) {
 }
 
 export function createReviewDetails(metadata,references,threatGuide=[]) {
-  const info=metadata.match_info,self=info?.players?.find(player=>player.account_id===111324945&&player.hero_id===25);
+  const info=metadata.match_info,self=info?.players?.find(player=>player.account_id===accountId&&player.hero_id===heroId);
   if(!self||!Number.isSafeInteger(info.match_id))throw Error('Warden player missing from match metadata');
   const heroes=new Map(references.heroes.map(hero=>[hero.id,hero])), catalog=new Map(references.items.map(item=>[item.id,item]));
   const players=info.players.map(player=>{
@@ -162,7 +169,7 @@ export function createReviewDetails(metadata,references,threatGuide=[]) {
       souls:value('net_worth'),lastHits:reviewNumber(player.last_hits??stats.creep_kills),denies:value('denies'),
       heroDamage:value('player_damage'),damageTaken:value('player_damage_taken'),objectiveDamage:value('boss_damage'),
       selfHealing:value('self_healing'),allyHealing:value('teammate_healing'),healingPrevented:value('heal_prevented'),healingLost:value('heal_lost'),
-      damageMitigated:value('damage_mitigated'),barrier:value('player_barriering'),stats,
+      damageMitigated:value('damage_mitigated'),barrier:value('player_barriering'),stats,soulsTimeline:reviewTimeline(player),
       purchases:reviewPurchases(player,catalog,info.duration_s)};
   }).sort((a,b)=>a.slot-b.slot);
   const own=players.find(player=>player.isSelf), enemies=players.filter(player=>player.team!==self.team);

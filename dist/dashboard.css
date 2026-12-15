@@ -7,3 +7,8 @@
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 
 .stat-label,.result-pill,.side-caption,.form-mark{font-size:.875rem}th{font-size:.8125rem}
+
+.insight-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:20px}.insight-tiles .number{font-size:1.9rem}
+.insight-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}.insight-table caption{text-align:left;font-weight:600;padding-bottom:8px;color:var(--text)}
+.insight-table th,.insight-table td{padding:6px 8px;border-bottom:1px solid var(--line)}.insight-table th{color:var(--muted);font-weight:500}.insight-method{margin-top:18px}
+@media(max-width:980px){.insight-grid,.insight-tiles{grid-template-columns:1fr}}

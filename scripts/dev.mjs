@@ -1,19 +1,8 @@
 // Development adapter for the deployed Fetch handler. R2 writes stay in memory.
 import { createServer } from 'node:http';
 import worker from '../dist/server/index.js';
-const stored = new Map();
-const bucket = {
-  async get(key) {
-    const object=stored.get(key);
-    return object ? {etag:object.etag, json:async()=>JSON.parse(object.value)} : null;
-  },
-  async put(key,value,options={}) {
-    const existing=stored.get(key), condition=options.onlyIf;
-    if(condition?.etagDoesNotMatch==='*'&&existing)return null;
-    if(condition?.etagMatches&&condition.etagMatches!==existing?.etag)return null;
-    const object={value,etag:crypto.randomUUID()};stored.set(key,object);return {etag:object.etag};
-  }
-};
+import { memoryBucket } from './memory-bucket.mjs';
+const bucket = memoryBucket();
 const portIndex=process.argv.indexOf('--port');
 const port=Number(portIndex>=0?process.argv[portIndex+1]:process.env.PORT||3000);
 createServer(async(req,res)=>{

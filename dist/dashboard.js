@@ -76,7 +76,7 @@ function renderMatches(){
 function show(report){
   reportData=report;
   statusLine.textContent=report.checkedAt?'Last successful update · '+dates.format(new Date(report.checkedAt))+' Berlin · '+format(report.total)+' recorded games':'Showing recovered match history · Refresh matches to check the latest available games.';
-  renderStats(scopedMatches());renderMatches();
+  renderStats(scopedMatches());renderMatches();renderHeroes(report.heroes);
 }
 async function load(){
   const response=await fetch('/api/matches',{cache:'no-store'});
@@ -86,11 +86,52 @@ async function load(){
 }
 async function refresh(){
   syncButton.disabled=true;syncButton.setAttribute('aria-busy','true');statusLine.textContent='Checking Deadlock match history…';
-  try{const response=await fetch('/api/matches/sync',{method:'POST'});if(!response.ok)throw Error('Sync failed');await load();}
-  catch{statusLine.textContent=reportData?'Live refresh is temporarily unavailable. Your recorded matches remain available below.':'Could not load match history. Use Refresh matches to retry.';}
+  try{
+    const response=await fetch('/api/matches/sync',{method:'POST'});
+    const receipt=await response.json().catch(()=>({}));
+    if(!response.ok)throw Error(receipt.error||'Sync failed (HTTP '+response.status+')');
+    await load();
+    if(receipt.skipped)statusLine.textContent+=' · Checked less than a minute ago, so no new request was made.';
+    loadInsights();
+  }
+  catch(error){statusLine.textContent=(reportData?'Refresh failed: ':'Could not load match history: ')+error.message+(reportData?'. Your recorded matches remain available below.':'. Use Refresh matches to retry.');}
   finally{syncButton.disabled=false;syncButton.removeAttribute('aria-busy');}
 }
 syncButton.addEventListener('click',refresh);
+const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const signedSouls=value=>value==null?'—':(value>0?'+':'')+format(value);
+const range=row=>row.interval?`${decimal(row.interval.low,0)}–${decimal(row.interval.high,0)}%`:'—';
+function insightTable(caption,labels,rows){
+  if(!rows.length)return `<p class="side-caption">${esc(caption)}: not enough reviewed games yet.</p>`;
+  return `<div class="table-scroll"><table class="insight-table"><caption>${esc(caption)}</caption><thead><tr>${labels.map(l=>`<th scope="col">${esc(l)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(v=>`<td>${v}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+function renderInsightsPanel(data){
+  const host=document.querySelector('#insights');if(!host)return;
+  document.querySelector('#insights-caption').textContent=`${format(data.scored)} reviewed ${data.scored===1?'game':'games'} · ${data.wins}W ${data.losses}L`;
+  if(!data.scored){host.innerHTML='<div class="empty-state">No match reviews yet. Each refresh fetches up to 12 reviews; open a match to review it now.</div>';return;}
+  const lane=data.laneSoulsAt10, dmg=data.damageTaken;
+  const tiles=[['Lane souls diff @10:00',signedSouls(lane.all.average),`Wins ${signedSouls(lane.wins.average)} · Losses ${signedSouls(lane.losses.average)} · ${lane.all.n} games`],
+    ['Damage taken',dmg.games?`${decimal(dmg.bulletShare,0)}% bullet`:'—',dmg.games?`${decimal(dmg.abilityShare,0)}% ability · ${decimal(dmg.otherShare,0)}% other · ${dmg.games} games`:'No damage matrix yet'],
+    ['Most deaths to',esc(data.killers[0]?.hero||'—'),data.killers.slice(0,3).map(k=>`${esc(k.hero)} ${k.deaths}`).join(' · ')||'No recorded deaths']];
+  const matchup=rows=>rows.slice(0,8).map(r=>[esc(r.name),r.games,`${r.wins}–${r.losses}`,`${decimal(r.winRate,0)}%`,range(r)]);
+  host.innerHTML=`<div class="insight-tiles">${tiles.map(([l,v,n])=>`<div class="stat"><div class="stat-label">${l}</div><div class="number">${v}</div><small>${n}</small></div>`).join('')}</div>
+<div class="insight-grid">
+${insightTable('Souls at checkpoint',['Time','Wins','Losses','Gap'],data.checkpoints.filter(c=>c.all.n).map(c=>[clock(c.time),format(c.wins.average),format(c.losses.average),c.wins.average!=null&&c.losses.average!=null?signedSouls(c.wins.average-c.losses.average):'—']))}
+${insightTable('Lane opponents',['Hero','Games','W–L','Win rate','95% range'],matchup(data.laneOpponents))}
+${insightTable('Enemy heroes',['Hero','Games','W–L','Win rate','95% range'],matchup(data.enemies))}
+${insightTable('Your items (first buy per game)',['Item','Games','W–L','Win rate','Median buy'],data.items.slice(0,8).map(r=>[esc(r.name),r.games,`${r.wins}–${r.losses}`,`${decimal(r.winRate,0)}%`,clock(r.medianTime)]))}
+</div><p class="side-caption insight-method">${esc(data.method)}</p>`;
+}
+async function loadInsights(){
+  const host=document.querySelector('#insights');if(!host)return;
+  try{const response=await fetch('/api/insights',{cache:'no-store'});if(!response.ok)throw Error();renderInsightsPanel(await response.json());}
+  catch{host.innerHTML='<div class="empty-state">Patterns are unavailable right now.</div>';}
+}
+function renderHeroes(heroes){
+  const host=document.querySelector('#other-heroes');if(!host)return;
+  const others=(heroes||[]).filter(h=>!h.isMain);
+  host.innerHTML=others.length?others.slice(0,6).map(h=>`<div class="performance-row"><div class="performance-label"><span>${esc(h.name)}</span><strong>${h.games} ${h.games===1?'game':'games'} · ${h.winRate==null?'—':decimal(h.winRate,0)+'%'}</strong></div></div>`).join(''):'<p class="side-caption">No games on other heroes recorded yet.</p>';
+}
 document.querySelector('#period').addEventListener('change',event=>{period=event.target.value;visibleLimit=12;if(reportData){renderStats(scopedMatches());renderMatches();}});
 document.querySelector('#match-sort').addEventListener('change',event=>{sortMode=event.target.value;visibleLimit=12;if(reportData)renderMatches();});
 document.querySelector('#match-search').addEventListener('input',event=>{matchQuery=event.target.value.trim();visibleLimit=12;if(reportData)renderMatches();});
@@ -107,4 +148,5 @@ document.querySelector('#games').addEventListener('click',event=>{
     document.querySelectorAll('[data-result]').forEach(el=>{const active=el.dataset.result==='all';el.classList.toggle('active',active);el.setAttribute('aria-pressed',String(active));});renderStats(scopedMatches());renderMatches();
   }
 });
+loadInsights();
 load().catch(()=>{statusLine.textContent='Could not load the match log. Use Refresh matches to retry.';document.querySelector('#games').innerHTML='<div class="empty-state"><h3>Match history unavailable</h3><p>Your saved research is still available in the archive.</p><a class="button" href="/research.html" style="margin-top:16px">Open research archive</a></div>';document.querySelector('#recent-form').textContent='Recent results unavailable.';document.querySelector('#averages').textContent='Averages unavailable.';});

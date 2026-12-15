@@ -173,8 +173,8 @@ function render(review,host) {
 }
 async function load(id,host,button) {
   if(button){button.disabled=true;button.textContent='Loading match analysis…';}host.setAttribute('aria-busy','true');host.replaceChildren(node('p','Loading scoreboard, item contributions, and enemy statistics…','rv-loading'));
-  try {const response=await fetch('/api/matches/'+id+'/review?version=3');if(!response.ok)throw Error('Review unavailable');render(await response.json(),host);if(button)button.textContent='Refresh match analysis';}
-  catch {host.replaceChildren(node('p','Detailed match data is temporarily unavailable. Retry to load the scoreboard and item analysis.','rv-notice'));if(button)button.textContent='Retry match analysis';}
+  try {const response=await fetch('/api/matches/'+id+'/review?version=3');if(!response.ok){const failure=await response.json().catch(()=>({}));throw Error(failure.error||'HTTP '+response.status);}render(await response.json(),host);if(button)button.textContent='Refresh match analysis';}
+  catch(error) {host.replaceChildren(node('p','Detailed match data is unavailable ('+error.message+'). Retry to load the scoreboard and item analysis.','rv-notice'));if(button)button.textContent='Retry match analysis';}
   finally {host.removeAttribute('aria-busy');if(button)button.disabled=false;}
 }
 function open(id) {
